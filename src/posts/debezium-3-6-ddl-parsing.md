@@ -6,7 +6,7 @@ date: 2026-12-29
 
 ## GTID 롤백과 커넥터 장애
 
-Debezium은 binlog를 어디까지 읽었는지 카프카의 offset 토픽(`offset.storage.topic`에 설정한 토픽, 보통 `connect-offsets`)에 저장해둔다. 기본은 binlog 파일 이름과 위치고, 데이터베이스가 GTID를 쓰면 GTID도 같이 저장한다. GTID는 트랜잭션마다 붙는 고유 번호다.
+Debezium은 binlog를 어디까지 읽었는지 카프카의 offset 토픽(`offset.storage.topic`에 설정한 토픽)에 저장해둔다. 기본은 binlog 파일 이름과 위치고, 데이터베이스가 GTID를 쓰면 GTID도 같이 저장한다. GTID는 트랜잭션마다 붙는 고유 번호다.
 
 파일 위치는 서버마다 다르다. 데이터베이스가 다른 인스턴스로 바뀌면 어디서부터 읽어야 할지 알 수가 없다. GTID는 서버가 바뀌어도 그대로라 이어서 읽을 수 있다. 그래서 CDC를 운영에 내보내기 전에 GTID를 켜달라고 요청했다.
 
