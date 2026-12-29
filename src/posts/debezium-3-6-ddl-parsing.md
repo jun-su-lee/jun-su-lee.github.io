@@ -16,16 +16,7 @@ Debezium은 binlog를 어디까지 읽었는지 카프카의 offset 토픽(`offs
 Cannot replicate anonymous transaction when @@GLOBAL.GTID_MODE = ON
 ```
 
-anonymous transaction은 GTID가 없는 트랜잭션이다. 왜 났는지 궁금해서 나중에 도커로 MySQL 8.0.41 원본이랑 레플리카를 띄워서 재현해봤다.
-
-| 상황 | 결과 |
-|---|---|
-| 레플리카가 밀린 상태에서 둘 다 `ON` | 같은 에러로 복제가 끊김 |
-| `ON_PERMISSIVE`에서 다 따라잡은 뒤 둘 다 `ON` | 정상 |
-
-원본이 `ON`이 되면 GTID 없는 트랜잭션은 레플리카로 안 보낸다. 레플리카가 아직 못 받은 게 남아 있으면 거기서 멈춘다. 그날도 레플리카가 다 따라오기 전에 켜져서 그랬던 것 같다.
-
-재현할 때는 원본이랑 레플리카를 둘 다 `ON_PERMISSIVE`로 내리니까 다시 붙었다. 한쪽만 내리면 안 됐다. 점검 때는 남은 시간이 얼마 없어서 메인 데이터베이스만 GTID를 다시 롤백했다.
+anonymous transaction은 GTID가 없는 트랜잭션이다. 원본이 `ON`이 되면 이런 트랜잭션은 레플리카로 안 보낸다. 레플리카가 아직 못 받은 게 남아 있으면 거기서 복제가 멈춘다. 그날도 레플리카가 다 따라오기 전에 켜져서 그랬던 것 같다. 점검 시간이 얼마 안 남아서 메인 데이터베이스만 GTID를 다시 롤백했다.
 
 그 뒤에 offset을 확인하다가 이상한 걸 발견했다. 새로 들어오는 데이터에는 GTID가 없는데 offset에는 계속 찍히고 있었다.
 
@@ -39,7 +30,7 @@ anonymous transaction은 GTID가 없는 트랜잭션이다. 왜 났는지 궁금
 
 Debezium은 재시작할 때 offset을 보고 어디부터 읽을지 정한다. 여기에 GTID가 있으면 [GTID만 확인하고 파일 위치는 안 본다](https://github.com/debezium/debezium/blob/v3.5.0.Final/debezium-connector-binlog/src/main/java/io/debezium/connector/binlog/jdbc/BinlogConnectorConnection.java#L444-L503). 데이터베이스는 이제 GTID를 안 쓰는데 예전 GTID로 이어서 읽으려고 하니 실패한 거다. 떠 있는 동안에는 offset을 다시 볼 일이 없어서 몰랐다.
 
-offset은 카프카 토픽에 메시지로 저장된다. 그래서 `gtids`만 뺀 offset을 직접 만들어서 토픽에 넣었다.
+offset도 결국 카프카 메시지다. 그래서 `gtids`만 뺀 메시지를 직접 만들어서 offset 토픽에 넣었다.
 
 ```
 전  { file: "mysql-bin.000123", pos: 4567, gtids: "xxxxxxxx:1-8" }
