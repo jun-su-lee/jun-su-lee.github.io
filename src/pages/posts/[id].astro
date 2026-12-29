@@ -1,0 +1,27 @@
+---
+import { render } from 'astro:content';
+import Page from '../../layouts/Page.astro';
+import { getPosts } from '../../posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { title, topic, date, links, draft } = post.data;
+const day = date?.toISOString().slice(0, 10);
+const { Content } = await render(post);
+---
+<Page title={title}>
+  <a slot="nav" href="/">글</a>
+  <h1>{title}</h1>
+  <p class="meta">
+    {draft && '초안 · '}{day && <><time datetime={day}>{day}</time> · </>}{topic}{links.map(({ label, url }) => <> · <a href={url}>{label}</a></>)}
+  </p>
+  <Content />
+</Page>
+
+<style>
+  .meta { margin-bottom: 22px; }
+</style>

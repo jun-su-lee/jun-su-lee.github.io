@@ -1,0 +1,23 @@
+---
+import Page from '../layouts/Page.astro';
+import { getPosts } from '../posts';
+
+const posts = await getPosts();
+---
+<Page title="junsu lee">
+  <p>데이터 파이프라인을 만들고 운영합니다.</p>
+  <ul>
+    {posts.map(({ id, data }) => (
+      <li>
+        <a href={`/posts/${id}/`}>{data.title}</a>
+        <span class="meta">{data.draft && '초안 · '}{data.topic}</span>
+      </li>
+    ))}
+  </ul>
+</Page>
+
+<style>
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 5px 0; }
+  li a { flex: 1 1 260px; }
+</style>
