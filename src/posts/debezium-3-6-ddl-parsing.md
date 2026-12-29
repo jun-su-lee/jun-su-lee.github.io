@@ -2,6 +2,7 @@
 title: Debezium 3.6.0 업그레이드하다 만난 DDL 파싱 버그
 topic: Debezium
 date: 2026-12-29
+draft: true
 ---
 
 ## GTID 롤백과 커넥터 장애
