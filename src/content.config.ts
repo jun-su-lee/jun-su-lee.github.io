@@ -8,6 +8,7 @@ const posts = defineCollection({
     .object({
       title: z.string(),
       topic: z.string(),
+      version: z.number().int().nonnegative(),
       date: z.date().optional(),
       links: z.array(z.object({ label: z.string(), url: z.url() })).default([]),
       draft: z.boolean().default(false),
