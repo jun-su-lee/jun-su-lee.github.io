@@ -1,0 +1,53 @@
+---
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <header>
+      <a href="/">junsu lee</a>
+      <slot name="nav" />
+      <a href="https://github.com/jun-su-lee">GitHub</a>
+    </header>
+    <main><slot /></main>
+  </body>
+</html>
+
+<style is:global>
+  body {
+    max-width: 660px;
+    margin: 0;
+    padding: 28px 24px 40px;
+    background: #fff;
+    color: #222;
+    font: 16px/1.75 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  a { color: #0645ad; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header { display: flex; flex-wrap: wrap; gap: 0 16px; margin-bottom: 22px; font-size: 15px; }
+  header a:first-child { margin-right: auto; color: #222; font-weight: 700; }
+  h1 { margin: 36px 0 4px; font-size: 25px; line-height: 1.45; }
+  h2 { margin: 34px 0 6px; font-size: 18px; }
+  p { margin: 0 0 14px; }
+  img { max-width: 100%; }
+  code { font: 14px ui-monospace, Menlo, monospace; }
+  pre {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    background: #f6f6f6 !important; /* Shiki가 넣는 인라인 배경색을 덮는다 */
+    font: 13.5px/1.65 ui-monospace, Menlo, monospace;
+  }
+  pre code { font: inherit; }
+  .meta { color: #6b6b6b; font-size: 14px; }
+</style>
