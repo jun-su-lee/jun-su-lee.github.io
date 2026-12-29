@@ -1,23 +1,23 @@
 ---
-title: Debezium 3.6.0 업그레이드하다 만난 DDL 파싱 버그
+title: 'Debezium #7701 기여'
 topic: Debezium
+version: 0
 date: 2026-12-29
-draft: true
 ---
 
 ## GTID 롤백과 커넥터 장애
 
-Debezium은 binlog를 어디까지 읽었는지 카프카의 offset 토픽(`offset.storage.topic`에 설정한 토픽)에 저장해둔다. 기본은 binlog 파일 이름과 위치고, 데이터베이스가 GTID를 쓰면 GTID도 같이 저장한다. GTID는 트랜잭션마다 붙는 고유 번호다.
+카프카 커넥트는 소스 커넥터가 어디까지 읽었는지를 offset 토픽(`offset.storage.topic`)에 저장해둔다. Debezium MySQL 커넥터는 여기에 binlog 파일 이름과 위치를 넣고, 데이터베이스가 GTID를 쓰면 GTID도 같이 넣는다. GTID는 트랜잭션마다 붙는 고유 번호다.
 
-파일 위치는 서버마다 다르다. 데이터베이스가 다른 인스턴스로 바뀌면 어디서부터 읽어야 할지 알 수가 없다. GTID는 서버가 바뀌어도 그대로라 이어서 읽을 수 있다. 그래서 CDC를 운영에 내보내기 전에 GTID를 켜달라고 요청했다.
+파일 위치는 서버마다 다르다. 데이터베이스가 다른 인스턴스로 바뀌면 어디서부터 읽어야 할지 알 수가 없다. GTID는 서버가 바뀌어도 그대로라 이어서 읽을 수 있다. CDC는 이미 운영에서 돌고 있었는데, 데이터베이스가 바뀌어도 이어서 읽을 수 있게 GTID를 켜달라고 요청했다.
 
-새벽 점검 시간에 데이터베이스 여러 대에 GTID를 켰다. 다른 데이터베이스는 괜찮았는데 메인 데이터베이스에서 복제가 깨졌다.
+새벽 점검 시간에 데이터베이스 여러 대에 GTID를 켰다. 다른 데이터베이스는 괜찮았는데 오로라가 아닌 MySQL을 쓰는 데이터베이스에서 복제가 깨졌다.
 
 ```
 Cannot replicate anonymous transaction when @@GLOBAL.GTID_MODE = ON
 ```
 
-anonymous transaction은 GTID가 없는 트랜잭션이다. 원본이 `ON`이 되면 이런 트랜잭션은 레플리카로 안 보낸다. 레플리카가 아직 못 받은 게 남아 있으면 거기서 복제가 멈춘다. 그날도 레플리카가 다 따라오기 전에 켜져서 그랬던 것 같다. 점검 시간이 얼마 안 남아서 메인 데이터베이스만 GTID를 다시 롤백했다.
+anonymous transaction은 GTID가 없는 트랜잭션이다. 원본이 `ON`이 되면 이런 트랜잭션은 레플리카로 안 보낸다. 레플리카가 아직 못 받은 게 남아 있으면 거기서 복제가 멈춘다. 그날도 레플리카가 다 따라오기 전에 켜져서 그랬던 것 같다. 점검 시간이 얼마 안 남아서 이 데이터베이스만 GTID를 다시 롤백하게 되었다.
 
 그 뒤에 offset을 확인하다가 이상한 걸 발견했다. 새로 들어오는 데이터에는 GTID가 없는데 offset에는 계속 찍히고 있었다.
 
@@ -25,11 +25,13 @@ anonymous transaction은 GTID가 없는 트랜잭션이다. 원본이 `ON`이 �
 { file: "mysql-bin.000123", pos: 4567, gtids: "xxxxxxxx:1-8" }
 ```
 
-커넥터 자체는 정상 동작을 하고 있었기 때문에 GTID가 자연스럽게 사라질 거라고 생각했다.
+커넥터는 잘 돌고 있어서 GTID도 어련히 사라지겠지 싶었다.
 
-근데 안 사라졌다.. Debezium은 새 GTID가 오면 offset을 바꾸지만, 안 온다고 지우지는 않는다. 일주일쯤 뒤에 커넥터가 재시작되면서 죽었다.
+근데 일주일쯤 뒤에 커넥터가 재시작되는 일이 있었고, 다시 뜨지 못했다. 그제서야 아직까지도 offset에 GTID가 그대로 남아 있는 걸 알았다..
 
-Debezium은 재시작할 때 offset을 보고 어디부터 읽을지 정한다. 여기에 GTID가 있으면 [GTID만 확인하고 파일 위치는 안 본다](https://github.com/debezium/debezium/blob/v3.5.0.Final/debezium-connector-binlog/src/main/java/io/debezium/connector/binlog/jdbc/BinlogConnectorConnection.java#L444-L503). 데이터베이스는 이제 GTID를 안 쓰는데 예전 GTID로 이어서 읽으려고 하니 실패한 거다. 떠 있는 동안에는 offset을 다시 볼 일이 없어서 몰랐다.
+알고 보니 Debezium은 새 GTID가 들어와야 offset의 GTID를 바꾼다. 롤백한 뒤로 데이터베이스는 새 트랜잭션에 GTID를 안 붙이고 있었으니, 파일 위치만 계속 바뀌고 GTID는 예전 값 그대로였던 거다.
+
+Debezium은 재시작할 때 offset을 보고 어디부터 읽을지 정한다. 여기에 GTID가 있으면 GTID만 확인하고 파일 위치는 안 본다. 파일 위치는 계속 갱신되고 있었는데, 갱신되지 않은 예전 GTID를 보고 이어가려다 실패하고 있었다. 그러려면 예전 binlog가 있어야 하는데 이미 지워진 뒤였다. 떠 있는 동안에는 offset을 다시 볼 일이 없어서 몰랐다.
 
 offset도 결국 카프카 메시지다. 그래서 `gtids`만 뺀 메시지를 직접 만들어서 offset 토픽에 넣었다.
 
@@ -83,11 +85,18 @@ this.sqlModes = SqlModes.sqlModeFromString("ANSI_QUOTES");
 후  COMMENT '['A','B']'
 ```
 
-문자열이 중간에 끊기니까 당연히 파싱이 안 된다. 헷갈리는 건 에러에도 바뀐 DDL이 찍힌다는 거다. 메시지만 보면 원래 DDL이 이상한 것처럼 보인다.
+이러면 문자열이 `'['`에서 끝나버리고, 뒤에 남은 `A`에서 파싱 에러가 난다.
+
+```
+CREATE TABLE `t1` (`c` int COMMENT '['A','B']')
+missing ')' at 'A'
+```
+
+그런데 에러에 찍힌 DDL은 내가 넣은 게 아니라 `DdlNormalizer`가 바꾼 뒤의 DDL이다. 이건 진짜로 잘못된 SQL이라 3.5.0에 넣어도 실패한다. 그래서 처음에는 3.6.0 버그인 줄 몰랐다.
 
 원래 DDL을 그대로 새 문법에 넣으면 통과한다. 안 건드렸으면 됐을 DDL이다..
 
-[이슈](https://github.com/debezium/dbz/issues/2224)를 올리고, 원인을 찾아서 PR을 올려도 되냐고 물었다. 그런데 같은 버그가 다른 이슈로도 올라와 있어서 메인테이너가 그쪽으로 [PR](https://github.com/debezium/debezium/pull/7682)을 올렸다. 3.6.1부터는 괜찮다. 3.6.0에서는 `ddl.parser.type=legacy`로 옛날 파서를 쓰면 되는데, 이 옵션은 나중에 없어진다고 한다.
+[이슈](https://github.com/debezium/dbz/issues/2224)를 올리고, 원인을 찾아서 PR을 올려도 되냐고 물었다. 그런데 같은 버그가 다른 이슈로도 올라와 있어서 메인테이너가 그쪽으로 [PR](https://github.com/debezium/debezium/pull/7682)을 올렸고 3.6.1부터는 괜찮다. 3.6.0에서는 `ddl.parser.type=legacy`로 옛날 파서를 쓰면 되는데, 이 옵션은 나중에 없어진다고 한다.
 
 ## 백틱 버그
 
@@ -103,3 +112,5 @@ this.sqlModes = SqlModes.sqlModeFromString("ANSI_QUOTES");
 앞의 수정이 들어간 뒤에도 이건 그대로였다. 그래서 [이슈](https://github.com/debezium/dbz/issues/2254)를 올리고, 문자열이랑 주석은 빼고 백틱을 붙이게 고쳐서 [PR](https://github.com/debezium/debezium/pull/7701)을 올렸다. main이랑 3.6에 들어갔다.
 
 결국 둘 다 SQL을 정규식으로 고치면서 지금 문자열 안인지 안 봐서 생긴 버그였다.
+
+작은 버그긴 했는데, 운영하다 만난 버그를 실제로 고쳐봐서 좋은 경험이었다.

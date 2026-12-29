@@ -1,6 +1,6 @@
 ---
 import Page from '../layouts/Page.astro';
-import { getPosts } from '../posts';
+import { formatVersion, getPosts } from '../posts';
 
 const posts = await getPosts();
 ---
@@ -9,6 +9,7 @@ const posts = await getPosts();
   <ul>
     {posts.map(({ id, data }) => (
       <li>
+        <span class="version">{formatVersion(data.version)}</span>
         <a href={`/posts/${id}/`}>{data.title}</a>
         <span class="meta">{data.draft && '초안 · '}{data.topic}</span>
       </li>
@@ -20,4 +21,5 @@ const posts = await getPosts();
   ul { margin: 0; padding: 0; list-style: none; }
   li { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 5px 0; }
   li a { flex: 1 1 260px; }
+  .version { align-self: center; }
 </style>
