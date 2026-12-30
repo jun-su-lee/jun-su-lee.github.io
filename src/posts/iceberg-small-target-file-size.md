@@ -1,5 +1,5 @@
 ---
-title: 컬럼이 많은 Iceberg 테이블을 작은 파일로 쓸 때 주의할 점
+title: 컬럼이 많은 Iceberg 테이블은 왜 목표 크기보다 작은 파일이 나올까
 topic: Iceberg
 version: 1
 date: 2026-12-30
